@@ -1,0 +1,1 @@
+`symfony-remote-market-broker-ibkr` is Interactive Brokers for `symfony-remote-market-broker`: an account read from a Flex query — its worth day after day, its positions, its trades, as of the last close —, and its published fees. A remote of `symfony-remote` beside. Its gateway and its live orders stay with the trader: their protocol is not HTTP.

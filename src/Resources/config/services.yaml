@@ -1,0 +1,12 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Wexample\SymfonyRemoteMarketBrokerIbkr\Service\IbkrBroker:
+        arguments:
+            $httpClient: '@?http_client'
+            $url: '%wexample_symfony_remote_market_broker_ibkr.url%'
+            $flexToken: '%wexample_symfony_remote_market_broker_ibkr.flex_token%'
+            $flexQuery: '%wexample_symfony_remote_market_broker_ibkr.flex_query%'
