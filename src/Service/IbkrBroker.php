@@ -18,6 +18,7 @@ use Wexample\SymfonyRemoteMarketBroker\Enum\FillSide;
 use Wexample\SymfonyRemoteMarketBroker\Enum\MarketKind;
 use Wexample\SymfonyRemoteMarketBroker\Enum\PositionSide;
 use Wexample\SymfonyRemoteMarketBroker\Exception\BrokerException;
+use Wexample\SymfonyRemoteMarketBroker\Exception\BrokerNotConfiguredException;
 use Wexample\SymfonyRemoteMarketBroker\Interface\AccountBalanceReaderInterface;
 use Wexample\SymfonyRemoteMarketBroker\Interface\BalanceHistoryReaderInterface;
 use Wexample\SymfonyRemoteMarketBroker\Interface\FeeReaderInterface;
@@ -205,7 +206,7 @@ class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderI
             return $this->statement;
         }
         if (! $this->isConfigured()) {
-            throw new BrokerException('Interactive Brokers is not configured: a Flex token and the id of a Flex query are needed to read the account.');
+            throw new BrokerNotConfiguredException('Interactive Brokers is not configured: a Flex token and the id of a Flex query are needed to read the account.');
         }
         $asked = $this->xml('/SendRequest', (string) $this->flexQuery);
         if ('Success' !== (string) $asked->Status) {
