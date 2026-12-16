@@ -1,7 +1,7 @@
 {
   "name": "wexample/symfony-remote-market-broker-ibkr",
   "description": "Interactive Brokers for symfony-remote-market-broker: an account's worth day after day, its positions and its trades, read from a Flex query; its published fees",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "type": "library",
   "license": "MIT",
   "autoload": {
@@ -23,7 +23,7 @@
   "require": {
     "php": ">=8.5",
     "symfony/http-client": ">=7.0",
-    "wexample/symfony-helpers": ">=19.3.0",
+    "wexample/symfony-helpers": ">=20.0.0",
     "wexample/symfony-remote": ">=2.4.0",
     "wexample/symfony-remote-market-broker": ">=2.5.0"
   },
