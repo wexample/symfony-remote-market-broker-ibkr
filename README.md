@@ -1,6 +1,6 @@
 # symfony-remote-market-broker-ibkr
 
-Version: 2.0.6
+Version: 2.0.7
 
 Interactive Brokers for symfony-remote-market-broker: an account's worth day after day, its positions and its trades, read from a Flex query; its published fees
 
