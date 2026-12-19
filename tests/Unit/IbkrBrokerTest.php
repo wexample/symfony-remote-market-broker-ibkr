@@ -33,6 +33,15 @@ class IbkrBrokerTest extends TestCase
         $this->assertRemoteReadsUnconfigured(static fn (HttpClientInterface $client): IbkrBroker => new IbkrBroker($client));
     }
 
+    public function testTheTokenItsAddressesCarryIsKeptByNoOne(): void
+    {
+        $this->assertRemoteKeepsNoSecret(
+            static fn (HttpClientInterface $client): IbkrBroker => new IbkrBroker($client, IbkrBroker::DEFAULT_URL, 'fl3x-t0k3n-1234', '42', 0.0),
+            static fn (IbkrBroker $broker) => $broker->readBalance(),
+            ['fl3x-t0k3n-1234']
+        );
+    }
+
     public function testAServerOutOfReachIsABrokerException(): void
     {
         $client = new MockHttpClient(new MockResponse('', ['error' => 'Could not resolve host']));

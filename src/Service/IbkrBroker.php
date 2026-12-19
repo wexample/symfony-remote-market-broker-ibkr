@@ -96,6 +96,14 @@ class IbkrBroker extends AbstractHttpBroker implements AccountBalanceReaderInter
         return '' === (string) $this->flexToken || '' === (string) $this->flexQuery ? 'No Flex token or query id: fees only.' : null;
     }
 
+    /**
+     * The token is part of every address the statement is asked at.
+     */
+    protected function getSecrets(): array
+    {
+        return [$this->flexToken];
+    }
+
     protected function getTitle(): string
     {
         return 'Interactive Brokers';
