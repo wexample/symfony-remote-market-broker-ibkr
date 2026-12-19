@@ -5,11 +5,12 @@ namespace Wexample\SymfonyRemoteMarketBrokerIbkr\Service;
 use DateTimeImmutable;
 use DateTimeInterface;
 use SimpleXMLElement;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\Service\ResetInterface;
+use Wexample\PhpApi\Common\ClientOptions;
 use Wexample\PhpRemote\Class\RemoteStatus;
-use Wexample\PhpRemote\Interface\RemoteInterface;
+use Wexample\SymfonyRemoteMarketBroker\Class\AbstractHttpBroker;
 use Wexample\SymfonyRemoteMarketBroker\Class\AccountBalance;
 use Wexample\SymfonyRemoteMarketBroker\Class\AccountFill;
 use Wexample\SymfonyRemoteMarketBroker\Class\AccountPosition;
@@ -41,8 +42,12 @@ use Wexample\SymfonyRemoteMarketBroker\Interface\PositionReaderInterface;
  * does not say them. Its prices cannot be read from here: an app gives its
  * own under the broker's name (`PriceReaderInterface`) for its paper account.
  */
-class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderInterface, PositionReaderInterface, FillReaderInterface, FeeReaderInterface, RemoteInterface, ResetInterface
+class IbkrBroker extends AbstractHttpBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderInterface, PositionReaderInterface, FillReaderInterface, FeeReaderInterface, ResetInterface
 {
+    public const string NAME = 'ibkr';
+
+    public const string KEY = 'market_broker_ibkr';
+
     public const string DEFAULT_URL = 'https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService';
 
     /** Flex Web Service, version 3. */
@@ -56,12 +61,14 @@ class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderI
     private ?SimpleXMLElement $statement = null;
 
     public function __construct(
-        private readonly ?HttpClientInterface $httpClient = null,
+        HttpClientInterface $httpClient,
         private readonly string $url = self::DEFAULT_URL,
         private readonly ?string $flexToken = null,
         private readonly ?string $flexQuery = null,
         private readonly float $fetchPause = 2.0,
+        ClientOptions $options = new ClientOptions(),
     ) {
+        parent::__construct($httpClient, $options);
     }
 
     public function reset(): void
@@ -71,12 +78,12 @@ class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderI
 
     public function getName(): string
     {
-        return 'ibkr';
+        return self::NAME;
     }
 
     public function getKey(): string
     {
-        return 'market_broker_ibkr';
+        return self::KEY;
     }
 
     public function getLabel(): string
@@ -84,11 +91,18 @@ class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderI
         return 'Interactive Brokers account';
     }
 
-    public function checkStatus(): RemoteStatus
+    protected function getUnconfiguredReason(): ?string
     {
-        if (! $this->isConfigured()) {
-            return RemoteStatus::unconfigured('No Flex token or query id: fees only.');
-        }
+        return '' === (string) $this->flexToken || '' === (string) $this->flexQuery ? 'No Flex token or query id: fees only.' : null;
+    }
+
+    protected function getTitle(): string
+    {
+        return 'Interactive Brokers';
+    }
+
+    protected function probe(): RemoteStatus
+    {
         $this->statement();
 
         return RemoteStatus::up('As of the last close: a Flex statement is not live.');
@@ -220,7 +234,7 @@ class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderI
             if (self::IN_PROGRESS !== (string) $answer->ErrorCode) {
                 throw new BrokerException(sprintf('Interactive Brokers gave no statement: %s %s', $answer->ErrorCode, $answer->ErrorMessage));
             }
-            usleep((int) ($this->fetchPause * 1_000_000));
+            $this->pause($this->fetchPause);
         }
 
         throw new BrokerException('Interactive Brokers had not made the statement in time.');
@@ -233,24 +247,15 @@ class IbkrBroker implements AccountBalanceReaderInterface, BalanceHistoryReaderI
         string $path,
         string $subject
     ): SimpleXMLElement {
-        try {
-            $response = $this->httpClient->request('GET', rtrim($this->url, '/').$path, [
-                'query' => ['t' => $this->flexToken, 'q' => $subject, 'v' => self::VERSION],
-            ]);
-            $content = $response->getContent(false);
-        } catch (ExceptionInterface $exception) {
-            throw new BrokerException('Interactive Brokers is out of reach: '.$exception->getMessage(), 0, $exception);
-        }
-        $xml = @simplexml_load_string($content);
+        return $this->request('GET', rtrim($this->url, '/').$path, [
+            'query' => ['t' => $this->flexToken, 'q' => $subject, 'v' => self::VERSION],
+        ], static function (ResponseInterface $response): SimpleXMLElement {
+            $xml = @simplexml_load_string($response->getContent(false));
 
-        return false === $xml
-            ? throw new BrokerException(sprintf('Interactive Brokers answered what is not XML (HTTP %d).', $response->getStatusCode()))
-            : $xml;
-    }
-
-    private function isConfigured(): bool
-    {
-        return null !== $this->httpClient && '' !== (string) $this->flexToken && '' !== (string) $this->flexQuery;
+            return false === $xml
+                ? throw new BrokerException(sprintf('Interactive Brokers answered what is not XML (HTTP %d).', $response->getStatusCode()))
+                : $xml;
+        });
     }
 
     /**

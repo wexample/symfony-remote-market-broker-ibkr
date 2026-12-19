@@ -8,6 +8,8 @@ wexample_symfony_remote_market_broker_ibkr:
 
 Both default to the `IBKR_FLEX_TOKEN` and `IBKR_FLEX_QUERY_ID` environment variables. Without them the account reads Unconfigured and is not read; its fees are, all the same.
 
+`options` takes php-api's `ClientOptions`, as every remote of symfony-remote does (`timeout`, in seconds). Its status asks for a statement and waits for it: Flex has no lighter question.
+
 In Client Portal, *Performance & Reports → Flex Queries*: create an **Activity Flex Query** holding the sections *Account Information*, *Net Asset Value (NAV) in Base*, *Open Positions* and *Trades*, over the period wanted (the last 365 days); then enable the *Flex Web Service* and copy its token. The token reads statements and nothing else.
 
 ## What it reads

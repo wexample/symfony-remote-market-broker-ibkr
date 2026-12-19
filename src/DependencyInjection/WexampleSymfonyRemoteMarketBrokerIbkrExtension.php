@@ -4,6 +4,8 @@ namespace Wexample\SymfonyRemoteMarketBrokerIbkr\DependencyInjection;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Wexample\SymfonyHelpers\DependencyInjection\AbstractWexampleSymfonyExtension;
+use Wexample\SymfonyRemote\Helper\ClientOptionsConfigHelper;
+use Wexample\SymfonyRemoteMarketBrokerIbkr\Service\IbkrBroker;
 
 class WexampleSymfonyRemoteMarketBrokerIbkrExtension extends AbstractWexampleSymfonyExtension
 {
@@ -20,5 +22,8 @@ class WexampleSymfonyRemoteMarketBrokerIbkrExtension extends AbstractWexampleSym
             __DIR__,
             $container
         );
+
+        $container->getDefinition(IbkrBroker::class)
+            ->setArgument('$options', ClientOptionsConfigHelper::createDefinition($config['options']));
     }
 }

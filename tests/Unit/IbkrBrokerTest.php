@@ -4,18 +4,56 @@ namespace Wexample\SymfonyRemoteMarketBrokerIbkr\Tests\Unit;
 
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Wexample\PhpApi\Common\ClientOptions;
 use Wexample\PhpRemote\Enum\RemoteState;
+use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
 use Wexample\SymfonyRemoteMarketBroker\Class\AccountBalance;
 use Wexample\SymfonyRemoteMarketBroker\Enum\FillSide;
 use Wexample\SymfonyRemoteMarketBroker\Enum\MarketKind;
 use Wexample\SymfonyRemoteMarketBroker\Enum\PositionSide;
 use Wexample\SymfonyRemoteMarketBroker\Exception\BrokerException;
+use Wexample\SymfonyRemoteMarketBroker\Exception\BrokerNotConfiguredException;
+use Wexample\SymfonyRemoteMarketBrokerIbkr\DependencyInjection\WexampleSymfonyRemoteMarketBrokerIbkrExtension;
 use Wexample\SymfonyRemoteMarketBrokerIbkr\Service\IbkrBroker;
 
 class IbkrBrokerTest extends TestCase
 {
+    use RemoteTestCaseTrait;
+
+    public function testItFollowsTheNormOfTheRemotes(): void
+    {
+        $build = static fn (HttpClientInterface $client): IbkrBroker => new IbkrBroker($client, IbkrBroker::DEFAULT_URL, 'token', '42', 0.0, new ClientOptions(retries: 3, retryDelay: 30));
+
+        $this->assertRemoteIsNamed($build(new MockHttpClient([])));
+        $this->assertRemoteChecksOnce($build);
+        $this->assertRemoteReadsUnconfigured(static fn (HttpClientInterface $client): IbkrBroker => new IbkrBroker($client));
+    }
+
+    public function testAServerOutOfReachIsABrokerException(): void
+    {
+        $client = new MockHttpClient(new MockResponse('', ['error' => 'Could not resolve host']));
+
+        try {
+            (new IbkrBroker($client, IbkrBroker::DEFAULT_URL, 'token', '42', 0.0, new ClientOptions()))->readBalance();
+            $this->fail('No exception.');
+        } catch (BrokerException $exception) {
+            $this->assertNotInstanceOf(BrokerNotConfiguredException::class, $exception);
+            $this->assertSame('Interactive Brokers is out of reach: Could not resolve host', $exception->getMessage());
+        }
+    }
+
+    public function testTheExtensionBuildsItFromTheBundlesConfiguration(): void
+    {
+        $broker = $this->buildRemoteService(new WexampleSymfonyRemoteMarketBrokerIbkrExtension(), IbkrBroker::class, ['options' => ['timeout' => 20]]);
+
+        $this->assertEquals(new ClientOptions(timeout: 20), (new ReflectionProperty($broker, 'options'))->getValue($broker));
+        $this->assertSame(IbkrBroker::DEFAULT_URL, (new ReflectionProperty($broker, 'url'))->getValue($broker));
+    }
+
     private const string ASKED = '<FlexStatementResponse><Status>Success</Status><ReferenceCode>REF1</ReferenceCode></FlexStatementResponse>';
 
     private const string IN_PROGRESS = '<FlexStatementResponse><Status>Warn</Status><ErrorCode>1019</ErrorCode><ErrorMessage>Statement generation in progress.</ErrorMessage></FlexStatementResponse>';
