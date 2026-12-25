@@ -9,6 +9,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Wexample\PhpApi\Common\ClientOptions;
+use Wexample\PhpRemote\Class\RemoteRegistry;
 use Wexample\PhpRemote\Enum\RemoteState;
 use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
 use Wexample\SymfonyRemoteMarketBroker\Class\AccountBalance;
@@ -53,6 +54,27 @@ class IbkrBrokerTest extends TestCase
             $this->assertNotInstanceOf(BrokerNotConfiguredException::class, $exception);
             $this->assertSame('Interactive Brokers is out of reach: Could not resolve host', $exception->getMessage());
         }
+    }
+
+    public function testTheTokenIsNeitherInTheFailureOfAStatementOutOfReachNorInTheStatusReadFromIt(): void
+    {
+        // Nothing comes: the transport says the address it waited on, the token with it.
+        $build = static fn (): IbkrBroker => new IbkrBroker(new MockHttpClient(static fn (): MockResponse => new MockResponse([''])), IbkrBroker::DEFAULT_URL, 'fl3x-t0k3n-1234', '42', 0.0);
+
+        try {
+            $build()->readBalance();
+            $this->fail('No exception.');
+        } catch (BrokerException $exception) {
+            $this->assertStringStartsWith('Interactive Brokers is out of reach: Idle timeout reached', $exception->getMessage());
+            $this->assertStringNotContainsString('fl3x-t0k3n-1234', $exception->getMessage());
+        }
+
+        // What `remote:status`, the status API and an incident then show.
+        $status = (new RemoteRegistry([$build()]))->check(IbkrBroker::KEY);
+
+        $this->assertSame(RemoteState::Down, $status->state);
+        $this->assertStringContainsString('/SendRequest?t=[redacted]&q=42&v=3', (string) $status->message);
+        $this->assertStringNotContainsString('fl3x-t0k3n-1234', (string) $status->message);
     }
 
     public function testTheExtensionBuildsItFromTheBundlesConfiguration(): void
